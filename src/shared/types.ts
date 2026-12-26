@@ -69,6 +69,8 @@ export interface Settings {
   /** 模型回复使用的语言，自动注入系统提示词 */
   language: Language
   theme: Theme
+  /** 窗口不在前台时，等待确认、提问、任务结束或出错发系统通知 */
+  notify: boolean
   /** MCP 配置 JSON 文本，格式同 Claude Desktop：{ "mcpServers": { ... } } */
   mcpConfig: string
 }
