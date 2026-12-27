@@ -125,6 +125,7 @@ panda-agent-cc/
 
 ### LLM（src/main/llm/index.ts）
 
+- 重试等待（`llm/retry.ts`）：响应带 `retry-after-ms` / `retry-after` 时按它等（不少于指数退避的时间，最多 2 分钟），否则按 1、2、4…30 秒退避。
 - Anthropic：连续的多条 tool_result 合并成一条 user 消息。
 - Prompt 缓存（`llm/cache.ts`，仅 Anthropic 接口）：请求带两个 `cache_control` 断点，system 末尾（连同工具定义）和最后一条消息的最后一块。工具循环里每一步只有新增部分按原价计费。前缀任何一处变化都会让之后的缓存失效：系统提示里的时间因此只精确到小时；压缩、较早的截图被替换成占位文字（`keepRecentImages`）时也会失效一次。压缩摘要请求用 `cache: false` 关掉。服务商报 400 且提到 cache_control 时记入 `noCache`，之后不再带断点。OpenAI 兼容接口的缓存由服务端自动处理，不需要标记。
 - OpenAI：流式返回的 tool_calls 按 index 累积参数；参数 JSON 解析失败时，原文放进 `_invalid_json`。
