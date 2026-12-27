@@ -186,6 +186,7 @@ panda-agent-cc/
 - `Attachment { name, kind: 'image'|'pdf'|'text', mediaType, data, size }`，保存在 user 消息的 `attachments` 中，会随会话 JSON 持久化。
 - 分类与限制：
   - 图片：png/jpg/gif/webp/bmp。长边 >2048 或体积 >3.5MB 时用 canvas 缩放并转 JPEG。
+  - Office：docx / xlsx / pptx（含 docm、xlsm 等变体）和 odt / ods / odp，≤30MB。`office.ts` 在渲染进程里解 zip（`DecompressionStream`）+ `DOMParser` 提取文本，结果作为 `kind: 'text'` 附件，超过 100 万字符截断。主文档通过 `_rels/.rels` 定位（不假定固定文件名），兼容 Strict 格式。docx：段落、表格（穿过内容控件）、文本框，修订里删掉 / 移走的文字不算。xlsx：按工作表输出制表符分隔的行；数字按 Excel 显示的样子输出（文件里存的是 17 位浮点），日期序列号还原成日期，`[h]:mm:ss` 这类累计时长输出成 时:分:秒。pptx：按演示顺序输出并带演讲者备注。ods：展开重复 / 合并的单元格。旧版 .doc / .xls / .ppt 读不了，会提示另存——只认 OLE 文件头，扩展名是 .xls 但内容其实是 HTML / CSV 的不拦。
   - PDF：≤20MB，以 base64 存储。
   - 文本：不看扩展名，只看内容（`textDecode.ts`）。≤1MB 且能解码成文本的都当文本读取（.jwt、.pem、无扩展名配置等）。依次尝试 UTF-16（BOM）/ UTF-8 / GB18030，最后按 windows-1252 兜底；含 `\0` 或控制字符过多的视为二进制并拒绝。UTF-8 做了两处容错：首尾被按字节截断的半个字符会先去掉；夹了少量坏字节但绝大部分合法时仍按 UTF-8 读（坏处显示 �）。高位字节后面大多跟 ASCII 的视为西欧单字节编码，不交给 GB18030。
 - 发给 LLM 的格式：
