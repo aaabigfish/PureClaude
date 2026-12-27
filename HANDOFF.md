@@ -127,6 +127,7 @@ panda-agent-cc/
 
 ### 工具细节
 
+- 一步里的工具调用按顺序执行。例外：标了 `ToolDef.parallel` 的只读工具（`fs_list`、`fs_read`）且权限是“自动”时，同一步里连续的两个以上会一起开跑（`parallel.ts`），结果仍按原顺序写进对话。中间隔着别的工具（比如先改再读）时不合并，保持先后顺序。
 - `fs_list`：depth 最大 6，最多返回 1000 条；跳过 node_modules、.git、out、dist、.next、target、cache、artifacts。
 - 文件编码（`tools/encoding.ts`）：`fs_read` / `fs_edit` / `fs_write` 识别 UTF-8、UTF-16（按 BOM）和 GBK，改完按原编码和原 BOM 写回。Node 没有 GBK 编码器，用解码器反推出一张 字符 → 字节 的表；新内容里有 GBK 表示不了的字符时 `fs_edit` 报错、`fs_write` 改用 UTF-8 并在结果里说明。识别不出编码的文件 `fs_edit` 拒绝修改。
 - `fs_read`：输出带行号，支持 offset / limit。

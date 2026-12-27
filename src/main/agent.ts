@@ -6,6 +6,7 @@ import { geometry } from './computer'
 import { callLLM, isContextOverflow, type LLMRequest } from './llm'
 import { mcpStatus } from './mcp'
 import { memoryPrompt } from './memory'
+import { parallelRuns } from './parallel'
 import { OS_NAME, SHELL_NAME } from './platform'
 import { getSettings } from './settings'
 import { deleteConversation, getConversation, getProject, saveConversation } from './store'
@@ -416,6 +417,15 @@ async function startRun(win: BrowserWindow, convId: string, projectId: string | 
       // 模型说完了就结束；但用户在它说话时插了话的话，接着回应
       if (!res.toolCalls.length && !run.interjections.length) break
 
+      const toolCtx = { settings, signal: ac.signal, convId, projectId: useMemory ? project.id : undefined }
+      // 连续的几个只读工具（且不需要确认）一起开跑，下面仍按顺序取结果
+      const current = await getSettings()
+      const early = parallelRuns(
+        res.toolCalls,
+        // 输出被截断时最后一个调用的参数不完整，不能执行（下面的循环里会报错）
+        (c, i) => !(res.truncated && i === res.toolCalls.length - 1) && !!findTool(c.name)?.parallel && permissionOf(c.name, current) === 'auto',
+        (c) => findTool(c.name)!.run(c.args, toolCtx)
+      )
       for (const [i, tc] of res.toolCalls.entries()) {
         if (ac.signal.aborted) throw new Error('aborted')
         const tool = findTool(tc.name)
@@ -447,7 +457,7 @@ async function startRun(win: BrowserWindow, convId: string, projectId: string | 
           // 命令类工具只显示命令本身；其他参数显示 JSON，路径里转义的双反斜杠还原成单个
           const detail = typeof shown.command === 'string' ? shown.command : JSON.stringify(shown).replaceAll('\\\\', '\\')
           emit({ type: 'status', text: `正在执行 ${tc.name} ${detail.slice(0, 120)}` })
-          const out = await tool.run(tc.args, { settings, signal: ac.signal, convId, projectId: useMemory ? project.id : undefined })
+          const out = await (early(i) ?? tool.run(tc.args, toolCtx))
           if (typeof out === 'string') content = out
           else ({ content, images } = out)
         } catch (e) {
