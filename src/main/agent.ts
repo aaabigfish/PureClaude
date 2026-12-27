@@ -14,6 +14,7 @@ import { MAX_REPEATS, repeatedFailure } from './repeatGuard'
 import { getSettings } from './settings'
 import type { Settings } from '@shared/types'
 import { deleteConversation, getConversation, getProject, saveConversation } from './store'
+import { takeFinished } from './tasks'
 import { findTool, getTools, isMemoryTool, permissionOf } from './tools'
 import { truncate } from './tools/types'
 import { notifyIfHidden, refreshTray } from './tray'
@@ -567,6 +568,8 @@ async function startRun(win: BrowserWindow, convId: string, projectId: string | 
           const out = await (early(i) ?? tool.run(tc.args, toolCtx))
           if (typeof out === 'string') content = out
           else ({ content, images } = out)
+          // 这期间有后台任务自己结束了的话，顺带告诉模型。网页 / MCP 工具的结果是外部内容，应用自己的话不往里掺，等下一个本地工具
+          if (!/^(browser_|mcp__)/.test(tc.name)) content += takeFinished(convId)
         } catch (e) {
           isError = true
           content = `错误: ${(e as Error).message}`

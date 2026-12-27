@@ -141,6 +141,7 @@ panda-agent-cc/
 - `fs_edit`：要求 `old_str` 在文件中唯一。`fs_read` 的输出不带 `\r`，所以 `old_str` 原样找不到而文件是 CRLF 换行时，把 `old_str` 和 `new_str` 的换行换成 CRLF 再找一次。
 - `shell_exec`：
   - 通过 `powershell.exe -NoProfile -NonInteractive` 执行，输出设为 UTF-8
+  - 后台任务自己结束（不是被停掉）后，下一条成功的工具结果末尾会带上一句“后台任务 … 已结束”（`tasks.ts` 的 `takeFinished`），模型不用轮询 `task_output`。模型不再调用工具时不会被叫醒。
   - 默认超时 120 秒；超时或中断时用 `taskkill /T /F` 结束整个进程树
 - `fs_search` / `fs_find`（`tools/search.ts`）：按正则搜内容、按 glob 找文件，只读、不用确认，纯 Node 实现（不依赖 ripgrep）。跳过 `fs_list` 同样的目录、二进制文件和超过 2MB 的文件，不跟符号链接走；一次最多走过 5 万个目录项。正则是模型写的、又在主进程里同步执行，所以每个文件的匹配放在 `vm` 里跑并设 1 秒超时（`matchingLines`）：`(a+)+` 这类回溯到卡死的写法会被打断并报错。每行只匹配前 2000 个字符，结果受 30000 字符的输出上限约束。
 - `ssh_exec`：默认超时 300 秒；连接池按主机 id 复用连接；`findHost` 可按 name、id 或 host 匹配。
