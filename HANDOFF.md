@@ -118,6 +118,7 @@ panda-agent-cc/
 - `sanitize()` 会给缺少结果的 tool call 补一条“(已取消)”，避免 API 报错。
 - 系统提示词每次运行只生成一次。运行中浏览器标签页有变化、而刚执行的不是 `browser_*` 工具时，在那条工具结果末尾追加当前的标签页列表（写进历史，不改系统提示）。当前时间和项目记忆索引在一次运行内不刷新。
 - 系统提示词末尾自动追加环境信息：Windows/PowerShell、当前时间、允许的目录、SSH 主机列表。
+- 压缩（摘要请求）失败时任务不中断：这一步照常发送，60 秒内不再尝试压缩。请求因超出模型窗口被拒、而压缩又失败时，仍按原来的超限错误结束。
 - IPC 事件：
   - `agent:event`，参数为 convId 和 AgentEvent
   - `agent:confirm`，参数为 convId 和 ConfirmRequest
