@@ -41,6 +41,8 @@ async function walk(root: string, cur: string, depth: number, out: string[], lim
   }
 }
 
+export const toCRLF = (s: string) => s.replace(/\r?\n/g, '\r\n')
+
 export const fsTools: ToolDef[] = [
   {
     name: 'fs_list',
@@ -134,7 +136,16 @@ export const fsTools: ToolDef[] = [
       const { text: src, encoding, bom } = await readTextFile(abs, true)
       if (!encoding) throw new Error('文件不是 UTF-8 / UTF-16 / GBK 文本，或含有无法原样写回的字节，不能安全修改（写回会损坏原内容）')
       const count = src.split(old_str).length - 1
-      if (count === 0) throw new Error('old_str 在文件中未找到')
+      if (count === 0) {
+        // fs_read 按行输出时去掉了 \r，模型给的多行 old_str 只有 \n，在 CRLF 文件里对不上：换成 CRLF 再找一次
+        const crlf = toCRLF(old_str)
+        const n = src.split(crlf).length - 1
+        if (n === 0) throw new Error('old_str 在文件中未找到')
+        if (n > 1) throw new Error(`old_str 出现了 ${n} 次，请提供更多上下文使其唯一`)
+        old_str = crlf
+      }
+      // 文件全是 CRLF 时，新内容里的换行也用 CRLF，不留下混合换行
+      if (src.includes('\r\n') && !/(^|[^\r])\n/.test(src)) new_str = toCRLF(new_str)
       if (count > 1) throw new Error(`old_str 出现了 ${count} 次，请提供更多上下文使其唯一`)
       await fs.writeFile(abs, encodeFile(src.replace(old_str, () => new_str), encoding, bom))
       return `已修改 ${abs}`
