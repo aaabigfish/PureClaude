@@ -1,7 +1,7 @@
 {
   "name": "pureclaude",
   "productName": "PureClaude",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "AI agent desktop app",
   "main": "./out/main/index.js",
   "author": "me",
