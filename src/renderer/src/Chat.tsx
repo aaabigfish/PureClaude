@@ -16,6 +16,12 @@ const EFFORTS: { value: ThinkingEffort; label: string }[] = [
   { value: 'high', label: '思考：高' }
 ]
 
+export interface QueuedInterjection {
+  id: string
+  /** 显示用：消息文字，或附件名 */
+  label: string
+}
+
 interface Props {
   settings: Settings
   project?: Project
@@ -32,7 +38,11 @@ interface Props {
   compactUpto: number
   running: boolean
   error: string
+  /** 运行中调用就是插话 */
   onSend: (text: string, attachments: Attachment[]) => void
+  /** 已插话、等当前这一步结束后才交给模型的消息 */
+  queued: QueuedInterjection[]
+  onCancelQueued: (id: string) => void
   onStop: () => void
   browserOpen: boolean
   onToggleBrowser: () => void
@@ -257,7 +267,7 @@ function ThinkingCard({ text, live, ms }: { text: string; live?: boolean; ms?: n
   )
 }
 
-export default function Chat({ settings, project, onEditProject, onOpenMemory, onSettingsChange, messages, streaming, thinking, status, compactUpto, running, error, onSend, onStop, browserOpen, onToggleBrowser, tasksOpen, tasks: bgTasks, onToggleTasks, ask }: Props) {
+export default function Chat({ settings, project, onEditProject, onOpenMemory, onSettingsChange, messages, streaming, thinking, status, compactUpto, running, error, onSend, queued, onCancelQueued, onStop, browserOpen, onToggleBrowser, tasksOpen, tasks: bgTasks, onToggleTasks, ask }: Props) {
   const [input, setInput] = useState('')
   const [atts, setAtts] = useState<Attachment[]>([])
   const [attError, setAttError] = useState('')
@@ -293,7 +303,7 @@ export default function Chat({ settings, project, onEditProject, onOpenMemory, o
   const submit = () => {
     if (reading) return
     const t = input.trim()
-    if ((!t && !atts.length) || running) return
+    if (!t && !atts.length) return
     setInput('')
     setAtts([])
     setAttError('')
@@ -388,6 +398,7 @@ export default function Chat({ settings, project, onEditProject, onOpenMemory, o
                     </div>
                   )}
                   <div className={`-mt-1 h-6 flex items-center gap-1.5 text-xs text-mute ${hoverShow}`}>
+                    {m.interjected && <span title="任务执行途中补充的消息">插话</span>}
                     {m.ts && <span title={new Date(m.ts).toLocaleString('zh-CN')}>{fmtTime(m.ts)}</span>}
                     {m.content && <CopyButton text={m.content} />}
                   </div>
@@ -448,6 +459,22 @@ export default function Chat({ settings, project, onEditProject, onOpenMemory, o
       <div className="max-w-3xl w-full mx-auto px-6 pb-5">
         {attError && <div className="mb-2 text-xs text-danger whitespace-pre-wrap">{attError}</div>}
         {ask && <AskCard req={ask} />}
+        {queued.length > 0 && (
+          <div className="mb-2 px-1 text-xs text-mute">
+            {queued.map((q) => (
+              <div key={q.id} className="flex items-center gap-2">
+                <span className="truncate">
+                  {/* 模型在等提问的答复时，这一步不会自己结束 */}
+                  {ask ? '已插话，回答上方的问题后才会交给模型：' : '已插话，等待当前步骤结束：'}
+                  {q.label}
+                </span>
+                <button className="shrink-0 hover:text-fg" title="撤回这条插话" onClick={() => onCancelQueued(q.id)}>
+                  撤回
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="rounded-2xl border border-line bg-card px-3.5 pt-3 pb-2.5 shadow-[0_4px_20px_rgba(0,0,0,0.12)] focus-within:border-scroll transition-colors">
           {reading > 0 && <div className="mb-2 px-1 text-xs text-mute">正在读取附件…</div>}
           {atts.length > 0 && (
@@ -466,7 +493,7 @@ export default function Chat({ settings, project, onEditProject, onOpenMemory, o
             }}
             className="w-full bg-transparent resize-none outline-none max-h-60 px-1 text-[14.5px] leading-relaxed placeholder:text-mute"
             rows={2}
-            placeholder="有什么可以帮你的？Enter 发送，Shift+Enter 换行"
+            placeholder={running ? '任务执行中，可以直接补充或修改要求。Enter 插话，Shift+Enter 换行' : '有什么可以帮你的？Enter 发送，Shift+Enter 换行'}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
@@ -544,7 +571,7 @@ export default function Chat({ settings, project, onEditProject, onOpenMemory, o
             </select>
             <ContextBattery messages={messages} compactUpto={compactUpto} limit={settings.contextLimit} />
             <div className="flex-1" />
-            {running ? (
+            {running && (
               <button
                 className="w-8 h-8 rounded-lg border border-line flex items-center justify-center hover:bg-hover transition-colors"
                 title="停止"
@@ -552,7 +579,8 @@ export default function Chat({ settings, project, onEditProject, onOpenMemory, o
               >
                 <span className="w-3 h-3 rounded-[3px] bg-fg" />
               </button>
-            ) : (
+            )}
+            {(!running || !!input.trim() || atts.length > 0) && (
               <button
                 className="w-8 h-8 rounded-lg bg-accent hover:bg-accent-hover text-white flex items-center justify-center transition-colors disabled:opacity-40 disabled:hover:bg-accent"
                 title={reading ? '附件读取完成后才能发送' : '发送'}
