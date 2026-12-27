@@ -340,6 +340,13 @@ export default function SettingsDialog({ settings, onSave, onClose }: Props) {
                     <option value="en">English</option>
                   </select>
                 </Field>
+                <label
+                  className="flex items-center gap-2 cursor-pointer w-fit"
+                  title="窗口不在前台时，工具等待确认、模型提问、任务结束或出错会发系统通知；你正看着窗口时不会发"
+                >
+                  <input type="checkbox" checked={s.notify} onChange={(e) => setS({ ...s, notify: e.target.checked })} />
+                  需要你处理时发系统通知
+                </label>
                 <Field label="系统提示词">
                   <textarea
                     className="input font-mono text-xs"

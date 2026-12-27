@@ -33,6 +33,7 @@ const defaults: Settings = {
   autoMemory: true,
   language: 'zh',
   theme: 'dark',
+  notify: true,
   mcpConfig: '{\n  "mcpServers": {}\n}'
 }
 

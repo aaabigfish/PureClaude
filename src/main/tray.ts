@@ -3,6 +3,7 @@ import { APP_NAME } from '@shared/brand'
 import { existsSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { isMac, isWin } from './platform'
+import { getSettings } from './settings'
 
 // 系统托盘：点关闭按钮只隐藏窗口，会话和后台任务继续运行；从托盘菜单（或 Cmd+Q）才真正退出。
 
@@ -14,6 +15,8 @@ let tray: Tray | null = null
 let win: BrowserWindow | null = null
 let quitting = false
 let count: () => { runs: number; tasks: number } = () => ({ runs: 0, tasks: 0 })
+/** 用户回到窗口之前攒下的提醒数，显示在程序坞图标的角标上 */
+let unseen = 0
 
 function busyText() {
   const { runs, tasks } = count()
@@ -41,9 +44,33 @@ function notify(title: string, body: string) {
   n.show()
 }
 
-/** 窗口隐藏在托盘时才弹系统通知，窗口可见时界面上已经能看到 */
+/** 横幅几秒就消失，再留一个回来之前一直在的标记：macOS 是程序坞角标加跳一下，其他系统是任务栏按钮闪烁 */
+function attention(w: BrowserWindow) {
+  app.setBadgeCount(++unseen)
+  if (isMac) app.dock?.bounce('informational')
+  // 收进托盘的窗口没有任务栏按钮可闪
+  else if (w.isVisible()) w.flashFrame(true)
+}
+
+function seen(w: BrowserWindow) {
+  if (!unseen) return
+  unseen = 0
+  app.setBadgeCount(0)
+  if (!isMac) w.flashFrame(false)
+}
+
+/**
+ * 需要用户回来时（等待确认、提问、任务结束或出错）调用。
+ * 用户正看着窗口时不打扰，界面上已经能看到；可在设置里整体关掉。
+ * 名字是早期只在窗口隐藏时提醒留下的。
+ */
 export function notifyIfHidden(title: string, body: string) {
-  if (hidden()) notify(title, body.replace(/\s+/g, ' ').slice(0, 200))
+  void getSettings().then((s) => {
+    // 没有焦点：收进了托盘、最小化了，或者用户切到了别的应用
+    if (!s.notify || !win || win.isDestroyed() || win.isFocused()) return
+    notify(title, body.replace(/\s+/g, ' ').slice(0, 200))
+    attention(win)
+  })
 }
 
 /** 运行中的会话 / 任务数变化时调用，更新悬停提示和菜单 */
@@ -113,6 +140,7 @@ export function initTray(w: BrowserWindow, counter: typeof count) {
   tray.on('balloon-click', showWindow)
   refreshTray()
 
+  w.on('focus', () => seen(w))
   w.on('close', (e) => {
     if (quitting) return
     e.preventDefault()
