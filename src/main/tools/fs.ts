@@ -2,7 +2,7 @@ import { shell } from 'electron'
 import { promises as fs, readlinkSync, realpathSync } from 'fs'
 import { basename, dirname, join, relative, resolve, sep } from 'path'
 import type { Settings } from '@shared/types'
-import { encodeFile, readTextFile } from './encoding'
+import { decodeFile, encodeFile, readTextFile } from './encoding'
 import { truncate, type ToolDef } from './types'
 
 const norm = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p)
@@ -49,6 +49,23 @@ export function checkPath(p: string, settings: Settings): string {
   }
   return abs
 }
+
+const MAX_READ = 20 * 1024 * 1024
+
+/** 读文本文件的字节：太大或是二进制时报错并提示换用命令，不把整个文件读进内存再切行 */
+async function readTextBytes(abs: string): Promise<Buffer> {
+  const { size } = await fs.stat(abs)
+  if (size > MAX_READ)
+    throw new Error(`文件有 ${(size / 1024 / 1024).toFixed(1)} MB，超过 ${MAX_READ / 1024 / 1024} MB 上限。请用 shell_exec 查看需要的部分（如 head、tail、grep、sed -n）`)
+  const buf = await fs.readFile(abs)
+  // UTF-16 文本里本来就有 NUL，按 BOM 放行
+  const utf16 = (buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff)
+  if (!utf16 && buf.subarray(0, 8192).includes(0)) throw new Error('这是二进制文件，不是文本。需要查看时请用 shell_exec（如 file、xxd、strings）')
+  return buf
+}
+
+/** 读文本文件，按识别出的编码解码 */
+export const readText = async (abs: string): Promise<string> => decodeFile(await readTextBytes(abs)).text
 
 const IGNORED = new Set(['node_modules', '.git', 'out', 'dist', '.next', 'target', 'cache', 'artifacts'])
 
@@ -108,7 +125,7 @@ export const fsTools: ToolDef[] = [
     },
     async run({ path, offset = 1, limit = 2000 }, { settings }) {
       const abs = checkPath(path, settings)
-      const lines = (await readTextFile(abs)).text.split(/\r?\n/)
+      const lines = (await readText(abs)).split(/\r?\n/)
       const start = Math.max(1, offset)
       const slice = lines.slice(start - 1, start - 1 + limit)
       const body = slice.map((l, i) => `${String(start + i).padStart(5)}| ${l}`).join('\n')
@@ -163,7 +180,7 @@ export const fsTools: ToolDef[] = [
     },
     async run({ path, old_str, new_str }, { settings }) {
       const abs = checkPath(path, settings)
-      const { text: src, encoding, bom } = await readTextFile(abs, true)
+      const { text: src, encoding, bom } = decodeFile(await readTextBytes(abs), true)
       if (!encoding) throw new Error('文件不是 UTF-8 / UTF-16 / GBK 文本，或含有无法原样写回的字节，不能安全修改（写回会损坏原内容）')
       const count = src.split(old_str).length - 1
       if (count === 0) {
