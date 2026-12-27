@@ -1,5 +1,6 @@
 import type { BrowserWindow } from 'electron'
 import { randomUUID } from 'crypto'
+import { isAllowedCommand } from '@shared/commands'
 import type { AgentEvent, Attachment, ChatMessage, Conversation, ImageBlock, Language } from '@shared/types'
 import { getState as getBrowserState } from './browser'
 import { geometry } from './computer'
@@ -447,7 +448,8 @@ async function startRun(win: BrowserWindow, convId: string, projectId: string | 
           const latest = await getSettings()
           const mode = permissionOf(tc.name, latest)
           if (mode === 'deny') throw new Error('该工具已被用户禁用')
-          if (mode === 'ask' && !latest.autoApprove) {
+          const allowed = tc.name === 'shell_exec' && isAllowedCommand(tc.args?.command, latest.allowedCommands)
+          if (mode === 'ask' && !latest.autoApprove && !allowed) {
             const requestId = randomUUID()
             const ok = await new Promise<boolean>((resolve) => {
               pendingConfirms.set(requestId, resolve)
