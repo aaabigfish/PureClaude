@@ -35,6 +35,6 @@ describe('readText', () => {
   it('does not mistake UTF-16 text for binary', async () => {
     const p = join(dir, 'u16.txt')
     await writeFile(p, Buffer.from('\ufeffhello', 'utf16le'))
-    await expect(readText(p)).resolves.toBeTypeOf('string')
+    expect(await readText(p)).toBe('hello')
   })
 })

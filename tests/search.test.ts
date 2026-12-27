@@ -22,7 +22,8 @@ beforeAll(async () => {
   await writeFile(join(dir, 'node_modules/pkg/index.js'), 'function alpha() {}\n')
   await writeFile(join(dir, 'logo.png'), Buffer.from([0x89, 0x50, 0, 0, 0x61, 0x6c, 0x70, 0x68, 0x61]))
   await writeFile(join(dir, 'big.txt'), 'alpha\n' + 'x'.repeat(2 * 1024 * 1024))
-  await symlink(join(dir, 'src'), join(dir, 'link'))
+  // junction：Windows 上建目录链接不需要特殊权限，其他系统忽略这个参数
+  await symlink(join(dir, 'src'), join(dir, 'link'), 'junction')
 })
 afterAll(() => rm(dir, { recursive: true, force: true }))
 

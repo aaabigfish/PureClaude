@@ -16,6 +16,7 @@ vi.mock('../src/main/store', () => ({
 vi.mock('../src/main/settings', () => ({ getSettings: async () => h.settings }))
 vi.mock('../src/main/llm', () => ({ callLLM: (req: { system: string }) => h.llm(req), isContextOverflow: (e: { overflow?: boolean }) => !!e.overflow }))
 vi.mock('../src/main/tools', () => ({ getTools: () => [], findTool: () => undefined, isMemoryTool: () => false, permissionOf: () => 'auto' }))
+vi.mock('../src/main/tasks', () => ({ takeFinished: () => '' }))
 vi.mock('../src/main/tray', () => ({ notifyIfHidden: () => {}, refreshTray: () => {} }))
 vi.mock('../src/main/browser', () => ({ getState: () => ({ tabs: [], activeId: null }) }))
 vi.mock('../src/main/computer', () => ({ geometry: () => ({ width: 1, height: 1, physW: 1, physH: 1 }) }))
