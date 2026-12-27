@@ -250,4 +250,6 @@ export interface ToolInfo {
   dangerous: boolean
   /** 来源分组，如 "内置"、"MCP: github" */
   group: string
+  /** MCP 服务器自述只读 */
+  readOnly?: boolean
 }
